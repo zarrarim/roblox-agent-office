@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roblox Agent Office</title>
+<meta name="description" content="Organize Roblox game projects and run a team of AI agents on them.">
+<style>
+:root{
+ --bg:#0b1310;--panel:#11201a;--panel2:#162a22;--line:#25403a;--ink:#e8f5ee;--muted:#9bb8ab;--dim:#6c8a7e;
+ --accent:#6de5a0;--warn:#ffd49b;--bad:#ff9a9a;--r:12px;
+}
+@media (prefers-color-scheme: light){
+ :root:not([data-theme=dark]){--bg:#f1f8f4;--panel:#fff;--panel2:#f6fbf8;--line:#cfe3d8;--ink:#14291f;--muted:#45625a;--dim:#7d9a90;--accent:#1b7f4b;--warn:#8a5a00;--bad:#b02a2a}
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+header.top h1{margin:0;font-size:18px}
+header.top small{color:var(--muted)}
+.wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card h2{margin:0 0 10px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.btn{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.btn.danger:hover{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:90px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list{display:flex;flex-direction:column;gap:6px}
+.proj{width:100%;text-align:left;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.proj.on{border-color:var(--accent)}
+.proj small{display:block;color:var(--muted)}
+.empty{color:var(--dim);padding:12px;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.agent{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2);display:flex;flex-direction:column;gap:6px}
+.agent b{font-size:14px}
+.agent p{margin:0;color:var(--muted);font-size:12px}
+.agent .state{font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.agent.busy{border-color:var(--accent)}
+.tasks{display:flex;flex-direction:column;gap:6px}
+.task{display:grid;grid-template-columns:1fr 120px 110px auto;gap:6px;align-items:center}
+@media(max-width:700px){.task{grid-template-columns:1fr}}
+.tag{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.log{max-height:360px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.entry{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel2);white-space:pre-wrap;word-break:break-word}
+.entry header{display:flex;gap:8px;color:var(--muted);font-size:12px;margin-bottom:4px}
+.entry header b{color:var(--ink)}
+.note{font-size:12px;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);border-radius:9px;padding:8px 10px;background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.status{font-size:12px;color:var(--muted)}
+.status.ok{color:var(--accent)}
+.status.bad{color:var(--bad)}
+.hidden{display:none !important}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<header class="top">
+ <div><h1>Roblox Agent Office</h1><small>Organize Roblox games and run a team of agents on each one. Data stays in this browser.</small></div>
+ <div class="row"><button class="btn" id="btnSettings">Settings</button><button class="btn" id="btnExport">Export</button><button class="btn" id="btnImport">Import</button><input type="file" id="fileImport" accept="application/json" class="hidden"></div>
+</header>
+
+<div class="wrap">
+ <aside class="card">
+  <h2>Games</h2>
+  <div class="row" style="margin-bottom:10px"><input id="newName" placeholder="New game name"><button class="btn primary" id="btnAdd">Add</button></div>
+  <div class="list" id="projList"></div>
+ </aside>
+
+ <main id="main" class="list" style="gap:16px">
+  <section class="card hidden" id="settings">
+   <h2>Settings</h2>
+   <div class="note">Your Claude API key is stored only in this browser's local storage. It is never written to the repository or to the project data. Anyone with access to this browser profile, or to a copy of this page's scripts running here, can read it. Use a key with a monthly spend limit set in the Anthropic Console, and do not reuse a key you use elsewhere.</div>
+   <div class="grid2" style="margin-top:10px">
+    <div>
+     <label for="apiKey">Claude API key</label>
+     <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…">
+     <label for="model">Model</label>
+     <input id="model" value="claude-sonnet-5-5">
+     <label for="groqKey">Groq API key (free, for sub-agents)</label>
+     <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_…">
+     <label for="groqModel">Groq model</label>
+     <input id="groqModel" value="llama-3.3-70b-versatile">
+     <label for="geminiKey">Gemini API key (free, for sub-agents)</label>
+     <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza…">
+     <label for="geminiModel">Gemini model</label>
+     <input id="geminiModel" value="gemini-2.5-flash">
+    </div>
+    <div>
+     <label>Actions</label>
+     <div class="row"><button class="btn primary" id="btnSaveKey">Save key</button><button class="btn danger" id="btnClearKey">Forget key</button><button class="btn" id="btnTestKey">Test key</button></div>
+     <div class="status" id="keyStatus" style="margin-top:8px"></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="card" id="projPanel"><div class="empty">Add a game on the left to begin.</div></section>
+ </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const STORE = 'roblox-agent-office.v1', KEY_STORE = 'roblox-agent-office.claude-key', MODEL_STORE = 'roblox-agent-office.model';
+
+const ROLES = [
+ {id:'pm', name:'Project Manager', task:'Break the goals into milestones, owners and next actions. Keep the backlog honest about blockers.'},
+ {id:'po', name:'Product Owner', task:'Define the player fantasy, core loop and retention hooks. Prioritize the backlog by player value and cut scope.'},
+ {id:'gd', name:'Game Designer', task:'Design the gameplay rules, progression, challenge curve and win/lose conditions.'},
+ {id:'ld', name:'Level Designer', task:'Lay out levels or maps: flow, checkpoints, sightlines, pacing and difficulty spikes.'},
+ {id:'nw', name:'Narrative Writer', task:'Write the premise, quest text, dialogue and item descriptions in a consistent voice.'},
+ {id:'eng', name:'Gameplay Engineer', task:'Propose Luau gameplay code: client vs server split, RemoteEvents, state handling. Flag cheating risks.'},
+ {id:'srv', name:'Server Engineer', task:'Design server-side systems: matchmaking, game loops, anti-exploit checks and scaling per server.'},
+ {id:'net', name:'Network Engineer', task:'Plan replication and remote traffic: what to send, how often, and how to keep latency low on mobile.'},
+ {id:'data', name:'Data Engineer', task:'Design DataStore schemas, save/load safety, migrations and rate-limit handling.'},
+ {id:'econ', name:'Economy Designer', task:'Model currencies, sinks and faucets, pricing and reward balance. Show the numbers you assumed.'},
+ {id:'ux', name:'UI/UX Designer', task:'Design HUD, menus, onboarding and feedback for mobile, console and PC, including accessibility.'},
+ {id:'anim', name:'Animator', task:'Plan animation needs: states, transitions, timing and which assets must be sourced or made.'},
+ {id:'snd', name:'Sound Designer', task:'Plan the audio: music moods, SFX triggers and mixing priorities for each game state.'},
+ {id:'vfx', name:'VFX Artist', task:'Plan particles and visual effects for key moments, with a performance budget for low-end devices.'},
+ {id:'art', name:'Art Director', task:'Set the visual style, palette, asset list and a consistent look for the whole game.'},
+ {id:'qa', name:'QA Tester', task:'Write a test plan: edge cases, exploits, regression checks and device matrix.'},
+ {id:'perf', name:'Performance Engineer', task:'Set frame, memory and network budgets. Find likely hotspots and how to measure them in Studio.'},
+ {id:'sec', name:'Security Reviewer', task:'Review for exploits, data exposure and unsafe trust of client input.'},
+ {id:'mon', name:'Monetization Analyst', task:'Propose ethical monetization (Game Passes, Developer Products) and what to avoid. Note platform rules.'},
+ {id:'com', name:'Community Manager', task:'Plan updates, player feedback loops, moderation rules and launch announcements.'}
+];
+const STATUS = ['todo','doing','done'];
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+const now = () => new Date().toISOString();
+let db = {projects: []}, activeId = null, busy = {};
+
+/* ---------- storage (project data only; no keys) ---------- */
+function load() {
+ try { const raw = localStorage.getItem(STORE); if (raw) db = JSON.parse(raw); } catch (e) { toast('Saved data could not be read; starting empty.'); }
+ if (!db || !Array.isArray(db.projects)) db = {projects: []};
+}
+function save() {
+ try { localStorage.setItem(STORE, JSON.stringify(db)); return true; }
+ catch (e) { toast('Could not save in this browser: ' + e.message); return false; }
+}
+function proj(id = activeId) { return db.projects.find(p => p.id === id); }
+
+/* ---------- helpers ---------- */
+function el(tag, props = {}, children = []) {
+ const n = document.createElement(tag);
+ Object.entries(props).forEach(([k, v]) => {
+  if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+  else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+ });
+ (Array.isArray(children) ? children : [children]).forEach(c => c != null && n.append(c));
+ return n;
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+const fmt = iso => new Date(iso).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+
+/* ---------- project list ---------- */
+function renderList() {
+ const box = $('#projList'); box.textContent = '';
+ if (!db.projects.length) { box.append(el('div', {class:'empty', text:'No games yet.'})); return; }
+ db.projects.forEach(p => {
+  const open = el('small', {text: `${p.tasks.length} tasks · ${p.tasks.filter(t => t.status === 'done').length} done`});
+  box.append(el('button', {class: 'proj' + (p.id === activeId ? ' on' : ''), onclick: () => { activeId = p.id; renderAll(); }}, [el('b', {text: p.name}), open]));
+ });
+}
+
+/* ---------- project panel ---------- */
+function renderProject() {
+ const panel = $('#projPanel'); panel.textContent = '';
+ const p = proj();
+ if (!p) { panel.append(el('div', {class:'empty', text:'Add a game on the left to begin.'})); return; }
+
+ const name = el('input', {value: p.name, 'aria-label':'Game name', onchange: e => { p.name = e.target.value.trim() || p.name; p.updated = now(); save(); renderAll(); }});
+ const del = el('button', {class:'btn danger', text:'Delete game', onclick: () => {
+  if (!confirm(`Delete "${p.name}" and all its tasks and logs? This cannot be undone.`)) return;
+  db.projects = db.projects.filter(x => x.id !== p.id); activeId = db.projects[0] ? db.projects[0].id : null; save(); renderAll();
+ }});
+ panel.append(el('div', {class:'row', style:'justify-content:space-between'}, [el('h2', {style:'margin:0;font-size:18px;flex:1', text:'Game'}), name, del]));
+
+ const brief = el('textarea', {'aria-label':'Master prompt', placeholder:'Describe the game: genre, core loop, target players, art style, monetization limits, constraints.', onchange: e => { p.master = e.target.value; p.updated = now(); save(); }});
+ brief.value = p.master || '';
+ panel.append(el('label', {text:'Master prompt (shared with every agent on this game)'}), brief);
+
+ /* agents */
+ panel.append(el('label', {text:'Agents'}));
+ const grid = el('div', {class:'agents'});
+ ROLES.forEach(r => {
+  const isBusy = !!busy[p.id + ':' + r.id];
+  const btn = el('button', {class:'btn primary', disabled: isBusy ? '' : null, text: isBusy ? 'Working…' : 'Run'}, []);
+  btn.addEventListener('click', () => runAgent(p, r, btn));
+  grid.append(el('div', {class: 'agent' + (isBusy ? ' busy' : '')}, [
+   el('span', {class:'state', text: isBusy ? 'working' : 'standby'}),
+   el('b', {text: r.name}), el('p', {text: r.task}), providerPicker(r.id), btn
+  ]));
+ });
+ panel.append(grid);
+ const askHint = el('div', {class:'status', id:'askHint', text: ''});
+ panel.append(askHint);
+
+ /* backlog */
+ panel.append(el('label', {text:'Backlog'}));
+ const addRow = el('div', {class:'row'});
+ const newTitle = el('input', {placeholder:'New task', style:'flex:1'});
+ const newOwner = el('select', {'aria-label':'Owner'}, ['Unassigned', ...ROLES.map(r => r.name)].map(o => el('option', {value:o, text:o})));
+ const addBtn = el('button', {class:'btn primary', text:'Add task', onclick: () => {
+  const t = newTitle.value.trim(); if (!t) return;
+  p.tasks.push({id: uid(), title: t, owner: newOwner.value, status: 'todo'}); p.updated = now(); newTitle.value = ''; save(); renderAll();
+ }});
+ newTitle.addEventListener('keydown', e => { if (e.key === 'Enter') addBtn.click(); });
+ addRow.append(newTitle, newOwner, addBtn);
+ panel.append(addRow);
+ const tasks = el('div', {class:'tasks', style:'margin-top:8px'});
+ if (!p.tasks.length) tasks.append(el('div', {class:'empty', text:'No tasks yet.'}));
+ p.tasks.forEach(t => {
+  const title = el('input', {value: t.title, 'aria-label':'Task title', onchange: e => { t.title = e.target.value.trim() || t.title; p.updated = now(); save(); }});
+  const owner = el('select', {'aria-label':'Owner', onchange: e => { t.owner = e.target.value; save(); }}, ['Unassigned', ...ROLES.map(r => r.name)].map(o => el('option', {value:o, text:o, selected: o === t.owner ? '' : null})));
+  const status = el('select', {'aria-label':'Status', onchange: e => { t.status = e.target.value; p.updated = now(); save(); renderAll(); }}, STATUS.map(s => el('option', {value:s, text:s, selected: s === t.status ? '' : null})));
+  const rm = el('button', {class:'btn danger', text:'✕', 'aria-label':'Remove task', onclick: () => { p.tasks = p.tasks.filter(x => x.id !== t.id); save(); renderAll(); }});
+  tasks.append(el('div', {class:'task'}, [title, owner, status, rm]));
+ });
+ panel.append(tasks);
+
+ /* log */
+ panel.append(el('label', {text:'Decisions and agent output'}));
+ const log = el('div', {class:'log'});
+ if (!p.log.length) log.append(el('div', {class:'empty', text:'Nothing yet. Run an agent or add a decision below.'}));
+ p.log.slice().reverse().forEach(e => log.append(el('div', {class:'entry'}, [
+  el('header', {}, [el('b', {text: e.who}), el('span', {text: e.kind}), el('span', {text: fmt(e.at)})]),
+  document.createTextNode(e.text)
+ ])));
+ panel.append(log);
+ const decision = el('div', {class:'row', style:'margin-top:8px'});
+ const dIn = el('input', {placeholder:'Record a decision or note', style:'flex:1'});
+ const dBtn = el('button', {class:'btn', text:'Record', onclick: () => {
+  const t = dIn.value.trim(); if (!t) return;
+  p.log.push({id: uid(), who:'You', kind:'decision', at: now(), text: t}); dIn.value = ''; save(); renderAll();
+ }});
+ dIn.addEventListener('keydown', e => { if (e.key === 'Enter') dBtn.click(); });
+ decision.append(dIn, dBtn);
+ panel.append(decision);
+}
+
+/* ---------- Claude calls ---------- */
+function getKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
+function getModel() { try { return localStorage.getItem(MODEL_STORE) || 'claude-sonnet-5-5'; } catch (e) { return 'claude-sonnet-5-5'; } }
+
+async function callClaude(system, user) {
+ const key = getKey();
+ if (!key) throw new Error('No Claude API key saved. Open Settings to add one.');
+ const r = await fetch('https://api.anthropic.com/v1/messages', {
+  method:'POST',
+  headers:{
+   'content-type':'application/json', 'x-api-key': key, 'anthropic-version':'2023-06-01',
+   'anthropic-dangerous-direct-browser-access':'true'
+  },
+  body: JSON.stringify({model: getModel(), max_tokens: 1200, system, messages:[{role:'user', content: user}]})
+ });
+ if (!r.ok) {
+  let detail = ''; try { detail = (await r.json()).error.message; } catch (e) {}
+  throw new Error(`Claude API ${r.status}${detail ? ': ' + detail : ''}`);
+ }
+ const data = await r.json();
+ return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+}
+
+const PROVIDERS = {
+ claude:{label:'Claude', key:KEY_STORE, model:MODEL_STORE, def:'claude-sonnet-5-5'},
+ groq:{label:'Groq (free)', key:'roblox-agent-office.groq-key', model:'roblox-agent-office.groq-model', def:'llama-3.3-70b-versatile'},
+ gemini:{label:'Gemini (free)', key:'roblox-agent-office.gemini-key', model:'roblox-agent-office.gemini-model', def:'gemini-2.5-flash'}
+};
+const ROLE_PROV = 'roblox-agent-office.role-providers';
+function roleProviders() { try { return JSON.parse(localStorage.getItem(ROLE_PROV) || '{}'); } catch (e) { return {}; } }
+function getRoleProvider(id) { return roleProviders()[id] || 'claude'; }
+function setRoleProvider(id, v) { const m = roleProviders(); m[id] = v; try { localStorage.setItem(ROLE_PROV, JSON.stringify(m)); } catch (e) {} }
+function providerPicker(roleId) {
+ const sel = el('select', {'aria-label':'Model provider for this agent', onchange: e => { setRoleProvider(roleId, e.target.value); }});
+ Object.entries(PROVIDERS).forEach(([k, v]) => sel.append(el('option', {value:k, text:v.label, selected: k === getRoleProvider(roleId) ? '' : null})));
+ return sel;
+}
+function providerKey(name) { try { return localStorage.getItem(PROVIDERS[name].key) || ''; } catch (e) { return ''; } }
+function providerModel(name) { try { return localStorage.getItem(PROVIDERS[name].model) || PROVIDERS[name].def; } catch (e) { return PROVIDERS[name].def; } }
+
+async function callOpenAICompat(url, key, model, system, user) {
+ const r = await fetch(url, {method:'POST', headers:{'content-type':'application/json', 'authorization':'Bearer ' + key},
+  body: JSON.stringify({model, max_tokens: 1200, messages:[{role:'system', content: system}, {role:'user', content: user}]})});
+ if (!r.ok) { let d=''; try { d = (await r.json()).error.message; } catch (e) {} throw new Error(`${url.split('/')[2]} ${r.status}${d ? ': ' + d : ''}`); }
+ const data = await r.json();
+ return ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim();
+}
+async function callLLM(provider, system, user) {
+ const key = providerKey(provider);
+ if (!key) throw new Error(`No ${PROVIDERS[provider].label} key saved. Open Settings to add one.`);
+ if (provider === 'claude') return callClaude(system, user);
+ if (provider === 'groq') return callOpenAICompat('https://api.groq.com/openai/v1/chat/completions', key, providerModel('groq'), system, user);
+ return callOpenAICompat('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key, providerModel('gemini'), system, user);
+}
+
+async function runAgent(p, role, btn) {
+ const key = p.id + ':' + role.id;
+ busy[key] = true; renderProject();
+ const open = p.tasks.filter(t => t.status !== 'done').map(t => `- [${t.status}] ${t.title} (owner: ${t.owner})`).join('\n') || '- (none)';
+ const recent = p.log.slice(-6).map(e => `${e.who}: ${e.text}`).join('\n') || '(none)';
+ const system = `You are the ${role.name} on a small game team building a Roblox experience. ${role.task} Be specific and practical. Use Luau for code. Keep the reply under 500 words.`;
+ const brief = p.master && p.master.trim() ? `MASTER PROMPT FROM THE PRODUCER (follow it):\n${p.master.trim()}` : 'No master prompt was written. Work only from your role instructions and the backlog, and say what the producer should specify.';
+ const user = `${brief}\n\nOPEN BACKLOG:\n${open}\n\nRECENT DECISIONS AND OUTPUT:\n${recent}\n\nGive your contribution for this game now.`;
+ try {
+  const text = await callLLM(getRoleProvider(role.id), system, user);
+  p.log.push({id: uid(), who: role.name, kind:'agent', at: now(), text: text || '(empty reply)'});
+  p.updated = now(); save(); toast(role.name + ' replied');
+ } catch (e) {
+  p.log.push({id: uid(), who:'System', kind:'error', at: now(), text: `${role.name} did not run: ${e.message}`});
+  save(); toast(e.message);
+ } finally {
+  delete busy[key]; renderAll();
+ }
+}
+
+/* ---------- settings ---------- */
+function setKeyStatus(msg, cls) { const s = $('#keyStatus'); s.textContent = msg; s.className = 'status ' + (cls || ''); }
+function refreshKeyStatus() {
+ $('#groqModel').value = providerModel('groq'); $('#geminiModel').value = providerModel('gemini');
+ $('#apiKey').value = ''; $('#apiKey').placeholder = getKey() ? 'Saved in this browser (hidden)' : 'sk-ant-…';
+ $('#model').value = getModel();
+ const have = Object.keys(PROVIDERS).filter(k => providerKey(k)).map(k => PROVIDERS[k].label);
+ setKeyStatus(have.length ? 'Saved keys: ' + have.join(', ') + '.' : 'No keys saved.', have.length ? 'ok' : '');
+}
+$('#btnSettings').addEventListener('click', () => $('#settings').classList.toggle('hidden'));
+$('#btnSaveKey').addEventListener('click', () => {
+ const k = $('#apiKey').value.trim(), m = $('#model').value.trim() || 'claude-sonnet-5-5';
+ try {
+  if (k) localStorage.setItem(KEY_STORE, k);
+  localStorage.setItem(MODEL_STORE, m);
+  const gk = $('#groqKey').value.trim(), ek = $('#geminiKey').value.trim();
+  if (gk) localStorage.setItem(PROVIDERS.groq.key, gk);
+  if (ek) localStorage.setItem(PROVIDERS.gemini.key, ek);
+  localStorage.setItem(PROVIDERS.groq.model, $('#groqModel').value.trim() || PROVIDERS.groq.def);
+  localStorage.setItem(PROVIDERS.gemini.model, $('#geminiModel').value.trim() || PROVIDERS.gemini.def);
+  $('#groqKey').value = ''; $('#geminiKey').value = '';
+  refreshKeyStatus(); toast('Settings saved in this browser.');
+ } catch (e) { setKeyStatus('Could not save: ' + e.message, 'bad'); }
+});
+$('#btnClearKey').addEventListener('click', () => { try { localStorage.removeItem(KEY_STORE); localStorage.removeItem(PROVIDERS.groq.key); localStorage.removeItem(PROVIDERS.gemini.key); } catch (e) {} refreshKeyStatus(); toast('Keys removed from this browser.'); });
+$('#btnTestKey').addEventListener('click', async () => {
+ setKeyStatus('Testing…', '');
+ try { const t = await callClaude('Reply with the single word OK.', 'Test'); setKeyStatus('Key works. Reply: ' + t.slice(0, 40), 'ok'); }
+ catch (e) { setKeyStatus(e.message, 'bad'); }
+});
+
+/* ---------- add, export, import ---------- */
+$('#btnAdd').addEventListener('click', () => {
+ const n = $('#newName').value.trim(); if (!n) { toast('Give the game a name.'); return; }
+ const p = {id: uid(), name: n, master:'', tasks:[], log:[], created: now(), updated: now()};
+ db.projects.push(p); activeId = p.id; $('#newName').value = ''; save(); renderAll();
+});
+$('#newName').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnAdd').click(); });
+$('#btnExport').addEventListener('click', () => {
+ const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+ const a = el('a', {href: URL.createObjectURL(blob), download: 'roblox-agent-office.json'}); a.click();
+ setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('#btnImport').addEventListener('click', () => $('#fileImport').click());
+$('#fileImport').addEventListener('change', async e => {
+ const f = e.target.files[0]; if (!f) return;
+ try {
+  const data = JSON.parse(await f.text());
+  if (!data || !Array.isArray(data.projects)) throw new Error('not an Agent Office export');
+  db = data; activeId = db.projects[0] ? db.projects[0].id : null; save(); renderAll(); toast('Imported ' + db.projects.length + ' games.');
+ } catch (err) { toast('Import failed: ' + err.message); }
+ e.target.value = '';
+});
+
+function renderAll() {
+ if (activeId && !proj()) activeId = db.projects[0] ? db.projects[0].id : null;
+ if (!activeId && db.projects[0]) activeId = db.projects[0].id;
+ renderList(); renderProject();
+}
+
+load(); refreshKeyStatus(); renderAll();
+})();
+</script>
+</body>
+</html>
